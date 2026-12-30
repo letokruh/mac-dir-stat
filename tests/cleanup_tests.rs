@@ -88,3 +88,21 @@ fn find_candidates_excludes_trash_includes_node_modules() {
         ".Trash must not appear as a candidate"
     );
 }
+
+/// Founder case 4: the scan root is never a candidate, even when its own
+/// path matches a rule (scanning ~/Library/Caches must not offer Caches).
+#[test]
+fn find_candidates_never_lists_the_scan_root() {
+    let mut tree = FileTree::new();
+    let top = tree.root();
+    let users = tree.add_dir(top, b"Users", false, SystemTime::UNIX_EPOCH, 1);
+    let me = tree.add_dir(users, b"p", false, SystemTime::UNIX_EPOCH, 1);
+    let lib = tree.add_dir(me, b"Library", false, SystemTime::UNIX_EPOCH, 1);
+    let caches = tree.add_dir(lib, b"Caches", false, SystemTime::UNIX_EPOCH, 1);
+    tree.add_file(caches, b"big", 2 * 1024 * 1024, None, SystemTime::UNIX_EPOCH, 2);
+    tree.compute_sizes();
+
+    assert!(find_candidates(&tree, caches).is_empty());
+    let from_lib = find_candidates(&tree, lib);
+    assert_eq!(from_lib.len(), 1, "scanning the parent does list Caches");
+}
